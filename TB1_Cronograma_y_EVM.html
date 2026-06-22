@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TB1 · Planificación y Control de Obras</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ============================================================
+   PALETA — inspirada en planos de obra (papel "blueprint")
+   ============================================================ */
+:root{
+  --blue-deep:#0B2545;
+  --blue-mid:#12345E;
+  --blue-line:#3E6B96;
+  --blue-line-soft:rgba(62,107,150,.35);
+  --paper:#EEF3F8;
+  --paper-card:#FFFFFF;
+  --ink:#0B2545;
+  --muted:#5C7A99;
+  --orange:#FF6B35;
+  --orange-soft:#FFE3D6;
+  --green:#1F8A56;
+  --green-soft:#DFF3E8;
+  --red:#C53C3C;
+  --red-soft:#FBE2E2;
+  --grid-step:28px;
+  --radius:6px;
+  --mono: Consolas, "SF Mono", "Courier New", monospace;
+  --display: "Arial Narrow", "Helvetica Neue Condensed", Arial, sans-serif;
+  --body: "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:var(--blue-deep);
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.04) 0 1px, transparent 1px var(--grid-step)),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.04) 0 1px, transparent 1px var(--grid-step));
+  font-family:var(--body);
+  color:var(--ink);
+  min-height:100vh;
+  padding:18px;
+}
+
+.sheet{
+  max-width:1180px;
+  margin:0 auto;
+  background:var(--paper);
+  border:2px solid var(--blue-line);
+  border-radius:2px;
+  box-shadow:0 20px 60px rgba(0,0,0,.45);
+  overflow:hidden;
+}
+
+/* ----- Cajetín / title block ----- */
+.titleblock{
+  display:flex;
+  justify-content:space-between;
+  align-items:stretch;
+  background:var(--blue-deep);
+  color:#fff;
+  border-bottom:3px solid var(--orange);
+}
+.titleblock .brand{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:16px 22px;
+}
+.titleblock .brand svg{flex:0 0 auto;}
+.titleblock h1{
+  font-family:var(--display);
+  font-weight:700;
+  letter-spacing:.5px;
+  font-size:22px;
+  margin:0;
+  text-transform:uppercase;
+}
+.titleblock .sub{
+  font-family:var(--mono);
+  font-size:11px;
+  color:#AFC6DE;
+  letter-spacing:.5px;
+  margin-top:3px;
+}
+.titleblock .fields{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(110px,1fr));
+  font-family:var(--mono);
+  font-size:11px;
+  border-left:1px solid rgba(255,255,255,.2);
+}
+.titleblock .field{
+  padding:10px 16px;
+  border-left:1px solid rgba(255,255,255,.15);
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  min-width:110px;
+}
+.titleblock .field b{
+  color:#7FA8D1;
+  font-weight:600;
+  font-size:9px;
+  letter-spacing:.8px;
+  text-transform:uppercase;
+}
+.titleblock .field span{margin-top:2px;}
+
+/* ----- Tabs (láminas) ----- */
+.tabs{
+  display:flex;
+  background:var(--blue-mid);
+  border-bottom:1px solid var(--blue-line);
+}
+.tab{
+  appearance:none;border:none;background:transparent;cursor:pointer;
+  font-family:var(--display);
+  color:#C9DCEF;
+  padding:13px 24px;
+  font-size:14px;
+  letter-spacing:.4px;
+  text-transform:uppercase;
+  border-right:1px solid rgba(255,255,255,.08);
+  border-bottom:3px solid transparent;
+  transition:.15s;
+}
+.tab:hover{background:rgba(255,255,255,.05); color:#fff;}
+.tab.active{color:#fff; border-bottom-color:var(--orange); background:rgba(255,255,255,.04);}
+
+main{padding:24px 26px 30px;}
+.tabpanel{display:none;}
+.tabpanel.active{display:block; animation:fade .25s ease;}
+@keyframes fade{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;}}
+
+.intro-note{
+  font-size:13px;
+  color:var(--muted);
+  background:#fff;
+  border:1px solid var(--blue-line-soft);
+  border-left:4px solid var(--orange);
+  border-radius:0 var(--radius) var(--radius) 0;
+  padding:10px 14px;
+  margin:0 0 18px;
+  line-height:1.5;
+}
+.intro-note b{color:var(--ink);}
+
+/* ----- Controles ----- */
+.controls-row{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  align-items:center;
+  margin-bottom:18px;
+}
+.controls-row label{
+  font-size:12px;
+  font-weight:600;
+  color:var(--muted);
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+input[type="date"], input[type="number"], input[type="text"]{
+  font-family:var(--mono);
+  font-size:13px;
+  border:1px solid var(--blue-line-soft);
+  border-radius:4px;
+  padding:6px 8px;
+  background:#fff;
+  color:var(--ink);
+  width:100%;
+}
+input:focus{outline:2px solid var(--orange); outline-offset:1px; border-color:var(--orange);}
+button{
+  font-family:var(--body);
+  font-weight:600;
+  font-size:12.5px;
+  border:1px solid var(--blue-deep);
+  background:var(--blue-deep);
+  color:#fff;
+  padding:8px 14px;
+  border-radius:4px;
+  cursor:pointer;
+  transition:.15s;
+}
+button:hover{background:var(--blue-mid);}
+button:focus-visible{outline:2px solid var(--orange); outline-offset:2px;}
+button.ghost{
+  background:#fff; color:var(--blue-deep); border-color:var(--blue-line-soft);
+}
+button.ghost:hover{background:var(--paper);}
+button.danger-mini{
+  background:#fff; color:var(--red); border-color:var(--red-soft);
+  padding:4px 8px; font-size:11px;
+}
+button.danger-mini:hover{background:var(--red-soft);}
+
+/* ----- Tarjetas resumen ----- */
+.summary-cards{
+  display:grid;
+  grid-template-columns:repeat(auto-fit, minmax(150px,1fr));
+  gap:10px;
+  margin-bottom:20px;
+}
+.card{
+  background:#fff;
+  border:1px solid var(--blue-line-soft);
+  border-radius:var(--radius);
+  padding:10px 14px;
+  position:relative;
+  overflow:hidden;
+}
+.card::before{
+  content:"";
+  position:absolute; left:0; top:0; bottom:0; width:4px;
+  background:var(--blue-line);
+}
+.card.flag-bad::before{background:var(--red);}
+.card.flag-good::before{background:var(--green);}
+.card-label{
+  display:block;
+  font-size:10px;
+  text-transform:uppercase;
+  letter-spacing:.6px;
+  color:var(--muted);
+  font-weight:700;
+}
+.card-value{
+  display:block;
+  font-family:var(--mono);
+  font-size:19px;
+  font-weight:700;
+  color:var(--ink);
+  margin-top:4px;
+}
+.card-value.good{color:var(--green);}
+.card-value.bad{color:var(--red);}
+.card-sub{font-size:10px; color:var(--muted); display:block; margin-top:2px;}
+
+/* ----- Tablas ----- */
+.table-wrap{
+  overflow-x:auto;
+  border:1px solid var(--blue-line-soft);
+  border-radius:var(--radius);
+  margin-bottom:8px;
+  background:#fff;
+}
+table{width:100%; border-collapse:collapse; font-size:12.5px; min-width:980px;}
+thead th{
+  background:var(--blue-deep);
+  color:#fff;
+  text-align:left;
+  font-size:10.5px;
+  text-transform:uppercase;
+  letter-spacing:.4px;
+  padding:9px 8px;
+  white-space:nowrap;
+  position:sticky; top:0;
+}
+tbody td{
+  padding:5px 8px;
+  border-bottom:1px solid #E4EBF2;
+  white-space:nowrap;
+}
+tbody tr:hover{background:#F5F9FD;}
+tbody tr.critical-row{background:var(--orange-soft);}
+tbody tr.critical-row:hover{background:#FFD9C2;}
+td.num, th.num{text-align:right;}
+.pill{
+  display:inline-block;
+  font-family:var(--mono);
+  font-size:10.5px;
+  font-weight:700;
+  padding:2px 7px;
+  border-radius:10px;
+}
+.pill.crit{background:var(--orange); color:#fff;}
+.pill.ok{background:#E1E8F0; color:var(--muted);}
+.cell-input{
+  border:1px solid transparent;
+  background:transparent;
+  padding:3px 4px;
+  font-size:12.5px;
+  width:auto;
+}
+.cell-input:hover, .cell-input:focus{border-color:var(--blue-line-soft); background:#fff;}
+input.cell-input[type="number"]{width:70px;}
+input.cell-input.name-input{width:170px;}
+input.cell-input.pred-input{width:80px;}
+td.readonly{color:var(--muted); font-family:var(--mono);}
+
+.error-box{
+  background:var(--red-soft);
+  border:1px solid #E8AFAF;
+  color:var(--red);
+  border-radius:var(--radius);
+  padding:10px 14px;
+  font-size:12.5px;
+  margin-bottom:14px;
+}
+
+.section-title{
+  font-family:var(--display);
+  text-transform:uppercase;
+  letter-spacing:.5px;
+  font-size:15px;
+  color:var(--blue-deep);
+  border-bottom:2px solid var(--blue-line-soft);
+  padding-bottom:6px;
+  margin:26px 0 14px;
+}
+
+/* ----- Gantt (estilo plano técnico) ----- */
+.gantt-wrap{
+  background:#fff;
+  border:1px solid var(--blue-line-soft);
+  border-radius:var(--radius);
+  padding:14px;
+  overflow-x:auto;
+}
+.gantt-row{display:flex; align-items:center; height:26px; position:relative;}
+.gantt-label{
+  flex:0 0 220px;
+  font-size:11.5px;
+  color:var(--ink);
+  padding-right:8px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font-family:var(--mono);
+}
+.gantt-track{flex:1; position:relative; height:100%;}
+.gantt-bar{
+  position:absolute;
+  top:4px; bottom:4px;
+  border-radius:3px;
+  background:var(--blue-line);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);
+}
+.gantt-bar.crit{
+  background:repeating-linear-gradient(45deg, var(--orange) 0 6px, #FF8B5E 6px 12px);
+}
+.gantt-bar::before, .gantt-bar::after{
+  content:"";
+  position:absolute; top:-2px; bottom:-2px; width:2px; background:inherit;
+}
+.gantt-bar::before{left:0;} .gantt-bar::after{right:0;}
+.gantt-tick{font-size:9.5px; color:var(--muted); font-family:var(--mono);}
+.gantt-ruler{
+  display:flex; margin-left:220px; border-bottom:1px solid var(--blue-line-soft);
+  margin-bottom:6px; padding-bottom:4px; position:relative; height:14px;
+}
+
+/* ----- Curva S ----- */
+.chart-wrap{
+  background:#fff;
+  border:1px solid var(--blue-line-soft);
+  border-radius:var(--radius);
+  padding:16px;
+  height:380px;
+}
+
+footer{
+  background:var(--blue-deep);
+  color:#9FBADA;
+  font-size:11px;
+  padding:14px 22px;
+  font-family:var(--mono);
+  line-height:1.6;
+  border-top:3px solid var(--orange);
+}
+footer b{color:#fff;}
+
+@media (max-width:720px){
+  .titleblock{flex-direction:column;}
+  .titleblock .fields{grid-template-columns:repeat(3,1fr);}
+  body{padding:6px;}
+  main{padding:16px;}
+}
+
+@media print{
+  body{background:#fff; padding:0;}
+  .tabs, .controls-row, footer{display:none !important;}
+  .sheet{box-shadow:none; border:none;}
+  /* Solo se imprime la pestaña actualmente visible (la que tiene .active) */
+}
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <!-- ============ CAJETÍN (título tipo plano) ============ -->
+  <div class="titleblock">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+        <circle cx="17" cy="17" r="15" stroke="#FF6B35" stroke-width="2"/>
+        <path d="M17 4V30M4 17H30" stroke="#FF6B35" stroke-width="1.2"/>
+        <circle cx="17" cy="17" r="3.4" fill="#FF6B35"/>
+      </svg>
+      <div>
+        <h1>Planificación y Control de Obras</h1>
+        <div class="sub">TB1 · Cronograma (CPM) + Valor Ganado (EVM) — ejemplo integrado</div>
+      </div>
+    </div>
+    <div class="fields">
+      <div class="field"><b>Proyecto</b><span>Edificio Multifamiliar 5 niveles</span></div>
+      <div class="field"><b>Lámina</b><span id="laminaLabel">01 / 02</span></div>
+      <div class="field"><b>Fecha</b><span id="todayLabel">--</span></div>
+    </div>
+  </div>
+
+  <!-- ============ TABS ============ -->
+  <nav class="tabs">
+    <button class="tab active" data-tab="cronograma">01 · Cronograma de Obra</button>
+    <button class="tab" data-tab="evm">02 · Valor Ganado (EVM)</button>
+  </nav>
+
+  <main>
+    <!-- ======================================================
+         LÁMINA 01 — CRONOGRAMA (CPM)
+         ====================================================== -->
+    <section id="tab-cronograma" class="tabpanel active">
+
+      <p class="intro-note">
+        Ingresa las <b>20 partidas</b>, su <b>predecesor</b> y su <b>duración en días</b>.
+        El programa calcula <b>inicio, fin, holgura y ruta crítica</b> con el método CPM.
+        El campo <b>Costo presupuestado</b> es un dato adicional que conecta este cronograma
+        con el módulo de Valor Ganado: con él se construye automáticamente la curva de
+        <b>Valor Planificado (PV)</b> del módulo 02.
+      </p>
+
+      <div class="controls-row">
+        <label>Fecha de inicio de obra
+          <input type="date" id="startDate">
+        </label>
+        <button id="addActivityBtn" class="ghost">+ Agregar partida</button>
+        <button id="recalcScheduleBtn">Recalcular</button>
+        <button id="exportCsvSchedule" class="ghost">Exportar CSV</button>
+        <button id="printScheduleBtn" class="ghost">Imprimir / Guardar PDF</button>
+      </div>
+
+      <div id="scheduleError" class="error-box" hidden></div>
+
+      <div class="summary-cards">
+        <div class="card"><span class="card-label">Duración total</span><span class="card-value" id="sumDuration">—</span><span class="card-sub">días calendario</span></div>
+        <div class="card"><span class="card-label">Fecha de término</span><span class="card-value" id="sumEndDate">—</span></div>
+        <div class="card"><span class="card-label">Presupuesto (BAC)</span><span class="card-value" id="sumBudget">—</span></div>
+        <div class="card"><span class="card-label">Partidas en ruta crítica</span><span class="card-value" id="sumCritCount">—</span></div>
+      </div>
+
+      <div class="table-wrap">
+        <table id="scheduleTable">
+          <thead>
+            <tr>
+              <th>Nº</th>
+              <th>Partida</th>
+              <th>Predecesor(es)</th>
+              <th class="num">Duración (días)</th>
+              <th class="num">Costo presup. (S/.)</th>
+              <th>Inicio</th>
+              <th>Fin</th>
+              <th class="num">Holgura (días)</th>
+              <th>Ruta crítica</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="scheduleBody"></tbody>
+        </table>
+      </div>
+
+      <h3 class="section-title">Diagrama de Gantt</h3>
+      <div class="gantt-wrap">
+        <div class="gantt-ruler" id="ganttRuler"></div>
+        <div id="ganttBody"></div>
+      </div>
+    </section>
+
+    <!-- ======================================================
+         LÁMINA 02 — VALOR GANADO (EVM)
+         ====================================================== -->
+    <section id="tab-evm" class="tabpanel">
+
+      <p class="intro-note">
+        El <b>PV</b> (Valor Planificado) de cada periodo de control se calcula automáticamente
+        a partir del cronograma y el presupuesto del módulo 01 — así se define el PV en PMBOK
+        (costo presupuestado del trabajo que debía estar hecho a esa fecha). Ingresa solo el
+        <b>AC</b> (costo real) y el <b>EV</b> (valor ganado real) de cada periodo; el programa
+        calcula <b>CPI, SPI, variaciones, EAC y VAC</b>.
+      </p>
+
+      <div class="controls-row">
+        <button id="addPeriodBtn" class="ghost">+ Agregar periodo</button>
+        <button id="recalcEvmBtn">Recalcular</button>
+        <button id="exportCsvEvm" class="ghost">Exportar CSV</button>
+        <button id="printEvmBtn" class="ghost">Imprimir / Guardar PDF</button>
+      </div>
+
+      <div id="evmError" class="error-box" hidden></div>
+
+      <div class="summary-cards" id="evmCards"></div>
+
+      <div class="table-wrap">
+        <table id="evmTable">
+          <thead>
+            <tr>
+              <th>Periodo</th>
+              <th class="num">Día de corte</th>
+              <th>Fecha</th>
+              <th class="num">PV (S/.)</th>
+              <th class="num">AC (S/.)</th>
+              <th class="num">EV (S/.)</th>
+              <th class="num">CPI</th>
+              <th class="num">SPI</th>
+              <th class="num">CV (S/.)</th>
+              <th class="num">SV (S/.)</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="evmBody"></tbody>
+        </table>
+      </div>
+
+      <h3 class="section-title">Curva S — PV vs EV vs AC</h3>
+      <div class="chart-wrap"><canvas id="sCurveChart"></canvas></div>
+    </section>
+  </main>
+
+  <footer>
+    <b>Nota metodológica:</b> CPM (Método de la Ruta Crítica) — ES/EF por paso hacia adelante,
+    LS/LF por paso hacia atrás, holgura = LS−ES, crítica si holgura = 0.
+    EVM — CPI = EV/AC · SPI = EV/PV · CV = EV−AC · SV = EV−PV · EAC = BAC/CPI · ETC = EAC−AC · VAC = BAC−EAC ·
+    TCPI = (BAC−EV)/(BAC−AC). Duraciones en días calendario. Datos de ejemplo con fines académicos.
+  </footer>
+</div>
+
+<script>
+/* ============================================================
+   ESTADO GLOBAL
+   ============================================================ */
+let activities = [];   // {id, name, pred:[ids], dur, cost}
+let periods = [];      // {id, day, ac, ev}
+let nextActId = 1;
+let nextPeriodId = 1;
+let cpmResult = null;  // salida de computeCPM()
+let sCurveChart = null;
+
+/* ============================================================
+   DATOS DE EJEMPLO (un solo proyecto, todo relacionado)
+   ============================================================ */
+function loadExampleData(){
+  activities = [
+    {id:1,  name:"Obras Preliminares",        pred:[],        dur:10, cost:15000},
+    {id:2,  name:"Movimiento de Tierras",      pred:[1],       dur:12, cost:28000},
+    {id:3,  name:"Cimentación",                pred:[2],       dur:15, cost:95000},
+    {id:4,  name:"Muros de Contención",        pred:[3],       dur:10, cost:42000},
+    {id:5,  name:"Columnas",                   pred:[3],       dur:20, cost:110000},
+    {id:6,  name:"Vigas y Losas",               pred:[5],       dur:18, cost:130000},
+    {id:7,  name:"Albañilería",                pred:[6],       dur:15, cost:68000},
+    {id:8,  name:"Instalaciones Sanitarias",    pred:[6],       dur:12, cost:38000},
+    {id:9,  name:"Instalaciones Eléctricas",    pred:[6],       dur:12, cost:36000},
+    {id:10, name:"Instalaciones Mecánicas",     pred:[6],       dur:10, cost:22000},
+    {id:11, name:"Techos y Coberturas",         pred:[7],       dur:8,  cost:30000},
+    {id:12, name:"Tarrajeo",                    pred:[7,8,9,10],dur:14, cost:45000},
+    {id:13, name:"Pisos y Contrapisos",         pred:[12],      dur:10, cost:40000},
+    {id:14, name:"Carpintería de Madera",       pred:[12],      dur:9,  cost:32000},
+    {id:15, name:"Carpintería Metálica",        pred:[12],      dur:9,  cost:28000},
+    {id:16, name:"Pintura",                     pred:[13,14,15],dur:12, cost:26000},
+    {id:17, name:"Aparatos Sanitarios",         pred:[16],      dur:6,  cost:18000},
+    {id:18, name:"Equipos Eléctricos",          pred:[16],      dur:6,  cost:16000},
+    {id:19, name:"Limpieza Final",              pred:[17,18],   dur:5,  cost:6000},
+    {id:20, name:"Entrega de Obra",             pred:[19],      dur:3,  cost:4000},
+  ];
+  nextActId = 21;
+  document.getElementById('startDate').value = "2026-07-01";
+
+  // AC y EV reales de ejemplo (12 periodos). El PV se calcula, no se guarda fijo,
+  // pero el "día de corte" sí es un dato de entrada.
+  const days = [12,23,35,47,58,70,82,93,105,117,128,140];
+  const ac   = [17794,43529,105543,199059,252639,337073,480282,591145,684549,807103,838691,869976];
+  const ev   = [18684,44400,100266,169200,202111,276400,408240,520208,616094,742535,788370,829000];
+  periods = days.map((d,i)=>({id:i+1, day:d, ac:ac[i], ev:ev[i]}));
+  nextPeriodId = 13;
+}
+
+/* ============================================================
+   CPM — Método de la Ruta Crítica
+   ============================================================ */
+function computeCPM(acts){
+  const byId = {};
+  acts.forEach(a => byId[a.id] = a);
+
+  // Orden topológico (detecta dependencias circulares)
+  const visited = new Set(), visiting = new Set(), order = [];
+  function visit(id){
+    if (visited.has(id)) return;
+    if (visiting.has(id)) throw new Error("Dependencia circular detectada en la partida Nº" + id + ".");
+    visiting.add(id);
+    const a = byId[id];
+    if (a) (a.pred||[]).forEach(p => { if (byId[p]) visit(p); });
+    visiting.delete(id);
+    visited.add(id);
+    order.push(id);
+  }
+  acts.forEach(a => visit(a.id));
+
+  const ES={}, EF={};
+  order.forEach(id=>{
+    const a = byId[id];
+    const preds = (a.pred||[]).filter(p=>byId[p]);
+    ES[id] = preds.length ? Math.max(...preds.map(p=>EF[p])) : 0;
+    EF[id] = ES[id] + Number(a.dur||0);
+  });
+
+  const duration = order.length ? Math.max(...order.map(id=>EF[id])) : 0;
+
+  const succ = {};
+  order.forEach(id=>succ[id]=[]);
+  order.forEach(id=>{ (byId[id].pred||[]).forEach(p=>{ if(succ[p]) succ[p].push(id); }); });
+
+  const LS={}, LF={};
+  [...order].reverse().forEach(id=>{
+    const s = succ[id];
+    LF[id] = s.length ? Math.min(...s.map(sid=>LS[sid])) : duration;
+    LS[id] = LF[id] - Number(byId[id].dur||0);
+  });
+
+  const out = {};
+  order.forEach(id=>{
+    const slack = LS[id]-ES[id];
+    out[id] = {ES:ES[id], EF:EF[id], LS:LS[id], LF:LF[id], slack, critical: slack===0};
+  });
+  return {byActivity: out, duration};
+}
+
+/* Valor Planificado acumulado a un día "d", repartiendo el costo de cada
+   partida de forma lineal entre su ES y su EF (curva S del presupuesto). */
+function plannedValueAt(acts, cpm, day){
+  let pv = 0;
+  acts.forEach(a=>{
+    const r = cpm.byActivity[a.id];
+    if(!r) return;
+    const dur = Number(a.dur||0), cost = Number(a.cost||0);
+    if (day <= r.ES) return;
+    if (day >= r.EF || dur<=0) { pv += cost; return; }
+    pv += cost * (day - r.ES) / dur;
+  });
+  return pv;
+}
+
+function addDays(baseDateStr, days){
+  const d = new Date(baseDateStr + "T00:00:00");
+  d.setDate(d.getDate() + days);
+  return d;
+}
+function fmtDate(d){
+  return d.toLocaleDateString('es-PE', {day:'2-digit', month:'2-digit', year:'numeric'});
+}
+function fmtMoney(n){
+  return "S/ " + Math.round(n).toLocaleString('es-PE');
+}
+function fmtNum(n, dec=2){
+  return Number(n).toLocaleString('es-PE', {minimumFractionDigits:dec, maximumFractionDigits:dec});
+}
+
+/* ============================================================
+   RENDER — CRONOGRAMA
+   ============================================================ */
+function renderSchedule(){
+  const errBox = document.getElementById('scheduleError');
+  errBox.hidden = true;
+
+  let cpm;
+  try{
+    cpm = computeCPM(activities);
+  }catch(e){
+    errBox.hidden = false;
+    errBox.textContent = "⚠ " + e.message + " Corrige el predecesor antes de continuar.";
+    return;
+  }
+  cpmResult = cpm;
+
+  const startVal = document.getElementById('startDate').value || "2026-07-01";
+  const tbody = document.getElementById('scheduleBody');
+  tbody.innerHTML = "";
+
+  const validIds = new Set(activities.map(a=>a.id));
+  let unknownPredFound = false;
+
+  activities.forEach((a, idx)=>{
+    const r = cpm.byActivity[a.id];
+    const tr = document.createElement('tr');
+    if (r && r.critical) tr.classList.add('critical-row');
+
+    const predStr = (a.pred||[]).join(",");
+    const invalidPred = (a.pred||[]).some(p=>!validIds.has(p));
+    if (invalidPred) unknownPredFound = true;
+
+    tr.innerHTML = `
+      <td class="readonly">${idx+1}</td>
+      <td><input class="cell-input name-input" data-field="name" data-id="${a.id}" value="${escapeHtml(a.name)}"></td>
+      <td><input class="cell-input pred-input" data-field="pred" data-id="${a.id}" value="${predStr}" style="${invalidPred?'border-color:var(--red);background:#FBE2E2;':''}"></td>
+      <td class="num"><input class="cell-input" type="number" min="1" step="1" data-field="dur" data-id="${a.id}" value="${a.dur}"></td>
+      <td class="num"><input class="cell-input" type="number" min="0" step="100" data-field="cost" data-id="${a.id}" value="${a.cost}"></td>
+      <td class="readonly">${r? fmtDate(addDays(startVal, r.ES)) : '—'}</td>
+      <td class="readonly">${r? fmtDate(addDays(startVal, r.EF)) : '—'}</td>
+      <td class="num readonly">${r? r.slack : '—'}</td>
+      <td>${r && r.critical ? '<span class="pill crit">CRÍTICA</span>' : '<span class="pill ok">—</span>'}</td>
+      <td><button class="danger-mini" data-action="del-act" data-id="${a.id}">Eliminar</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  if (unknownPredFound){
+    errBox.hidden = false;
+    errBox.textContent = "⚠ Hay predecesores que hacen referencia a una partida que no existe (revisa los números resaltados en rojo). Esa partida se ignora en el cálculo hasta que la corrijas.";
+  }
+
+  // Tarjetas resumen
+  const totalCost = activities.reduce((s,a)=>s+Number(a.cost||0),0);
+  const critCount = activities.filter(a=>cpm.byActivity[a.id] && cpm.byActivity[a.id].critical).length;
+  document.getElementById('sumDuration').textContent = cpm.duration + " días";
+  document.getElementById('sumEndDate').textContent = activities.length? fmtDate(addDays(startVal, cpm.duration)) : '—';
+  document.getElementById('sumBudget').textContent = fmtMoney(totalCost);
+  document.getElementById('sumCritCount').textContent = critCount + " de " + activities.length;
+
+  renderGantt(cpm, startVal);
+
+  // El módulo EVM depende del cronograma → se actualiza junto con él
+  renderEvm();
+}
+
+function renderGantt(cpm, startVal){
+  const ruler = document.getElementById('ganttRuler');
+  const body = document.getElementById('ganttBody');
+  ruler.innerHTML = "";
+  body.innerHTML = "";
+  const duration = Math.max(cpm.duration, 1);
+  const pxPerDay = Math.max(4, Math.min(9, 760/duration));
+
+  // Regla de días (marcas cada ~10 días)
+  const step = duration > 100 ? 20 : (duration > 50 ? 10 : 5);
+  for (let d=0; d<=duration; d+=step){
+    const tick = document.createElement('span');
+    tick.className = 'gantt-tick';
+    tick.style.position = 'absolute';
+    tick.style.left = (d*pxPerDay) + 'px';
+    tick.textContent = 'd' + d;
+    ruler.appendChild(tick);
+  }
+  ruler.style.position = 'relative';
+  ruler.style.width = (duration*pxPerDay + 40) + 'px';
+
+  activities.forEach(a=>{
+    const r = cpm.byActivity[a.id];
+    if (!r) return;
+    const row = document.createElement('div');
+    row.className = 'gantt-row';
+    const label = document.createElement('div');
+    label.className = 'gantt-label';
+    label.textContent = a.name;
+    row.appendChild(label);
+
+    const track = document.createElement('div');
+    track.className = 'gantt-track';
+    track.style.minWidth = (duration*pxPerDay) + 'px';
+    const bar = document.createElement('div');
+    bar.className = 'gantt-bar' + (r.critical ? ' crit' : '');
+    bar.style.left = (r.ES*pxPerDay) + 'px';
+    bar.style.width = Math.max(2,(r.EF-r.ES)*pxPerDay) + 'px';
+    bar.title = `${a.name}: día ${r.ES} → ${r.EF} (holgura ${r.slack})`;
+    track.appendChild(bar);
+    row.appendChild(track);
+    body.appendChild(row);
+  });
+}
+
+/* ============================================================
+   RENDER — EVM
+   ============================================================ */
+function renderEvm(){
+  const errBox = document.getElementById('evmError');
+  errBox.hidden = true;
+
+  if (!cpmResult){
+    try{ cpmResult = computeCPM(activities); } catch(e){ return; }
+  }
+  const startVal = document.getElementById('startDate').value || "2026-07-01";
+  const BAC = activities.reduce((s,a)=>s+Number(a.cost||0),0);
+
+  // ordenar periodos por día de corte para que la curva S tenga sentido
+  periods.sort((p1,p2)=>p1.day - p2.day);
+
+  const rows = periods.map(p=>{
+    const pv = plannedValueAt(activities, cpmResult, Number(p.day||0));
+    const ac = Number(p.ac||0);
+    const ev = Number(p.ev||0);
+    const cpi = ac>0 ? ev/ac : null;
+    const spi = pv>0 ? ev/pv : null;
+    const cv = ev-ac;
+    const sv = ev-pv;
+    return {...p, pv, ac, ev, cpi, spi, cv, sv};
+  });
+
+  const tbody = document.getElementById('evmBody');
+  tbody.innerHTML = "";
+  rows.forEach((row, idx)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="readonly">Periodo ${idx+1}</td>
+      <td class="num"><input class="cell-input" type="number" min="0" step="1" style="width:60px" data-field="day" data-id="${row.id}" value="${row.day}"></td>
+      <td class="readonly">${fmtDate(addDays(startVal, Number(row.day||0)))}</td>
+      <td class="num readonly">${fmtMoney(row.pv)}</td>
+      <td class="num"><input class="cell-input" type="number" min="0" step="100" data-field="ac" data-id="${row.id}" value="${row.ac}"></td>
+      <td class="num"><input class="cell-input" type="number" min="0" step="100" data-field="ev" data-id="${row.id}" value="${row.ev}"></td>
+      <td class="num readonly" style="color:${row.cpi==null?'inherit':(row.cpi>=1?'var(--green)':'var(--red)')}">${row.cpi==null?'—':fmtNum(row.cpi)}</td>
+      <td class="num readonly" style="color:${row.spi==null?'inherit':(row.spi>=1?'var(--green)':'var(--red)')}">${row.spi==null?'—':fmtNum(row.spi)}</td>
+      <td class="num readonly" style="color:${row.cv>=0?'var(--green)':'var(--red)'}">${fmtMoney(row.cv)}</td>
+      <td class="num readonly" style="color:${row.sv>=0?'var(--green)':'var(--red)'}">${fmtMoney(row.sv)}</td>
+      <td><button class="danger-mini" data-action="del-period" data-id="${row.id}">Eliminar</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // KPIs finales (del último periodo registrado)
+  const last = rows[rows.length-1];
+  const cardsBox = document.getElementById('evmCards');
+  if (!last){
+    cardsBox.innerHTML = '<div class="card"><span class="card-label">Sin periodos</span><span class="card-value">—</span></div>';
+    sCurveChart && sCurveChart.destroy();
+    return;
+  }
+  const finalCPI = last.ac>0 ? last.ev/last.ac : null;
+  const finalSPI = last.pv>0 ? last.ev/last.pv : null;
+  const EAC = finalCPI ? BAC/finalCPI : null;
+  const ETC = (EAC!=null) ? EAC-last.ac : null;
+  const VAC = (EAC!=null) ? BAC-EAC : null;
+  const denomTcpi = (BAC-last.ac);
+  const TCPI = denomTcpi !== 0 ? (BAC-last.ev)/denomTcpi : null;
+
+  cardsBox.innerHTML = [
+    `<div class="card"><span class="card-label">BAC (presupuesto total)</span><span class="card-value">${fmtMoney(BAC)}</span></div>`,
+    `<div class="card ${finalCPI>=1?'flag-good':'flag-bad'}"><span class="card-label">CPI (último corte)</span><span class="card-value ${finalCPI>=1?'good':'bad'}">${finalCPI==null?'—':fmtNum(finalCPI)}</span><span class="card-sub">${finalCPI==null?'':(finalCPI>=1?'Bajo presupuesto':'Sobrecosto')}</span></div>`,
+    `<div class="card ${finalSPI>=1?'flag-good':'flag-bad'}"><span class="card-label">SPI (último corte)</span><span class="card-value ${finalSPI>=1?'good':'bad'}">${finalSPI==null?'—':fmtNum(finalSPI)}</span><span class="card-sub">${finalSPI==null?'':(finalSPI>=1?'Adelantado':'Retrasado')}</span></div>`,
+    `<div class="card"><span class="card-label">CV acumulada</span><span class="card-value ${last.cv>=0?'good':'bad'}">${fmtMoney(last.cv)}</span></div>`,
+    `<div class="card"><span class="card-label">SV acumulada</span><span class="card-value ${last.sv>=0?'good':'bad'}">${fmtMoney(last.sv)}</span></div>`,
+    `<div class="card"><span class="card-label">EAC (estimado al término)</span><span class="card-value">${EAC==null?'—':fmtMoney(EAC)}</span></div>`,
+    `<div class="card"><span class="card-label">ETC (falta por gastar)</span><span class="card-value">${ETC==null?'—':fmtMoney(ETC)}</span></div>`,
+    `<div class="card ${VAC>=0?'flag-good':'flag-bad'}"><span class="card-label">VAC (variación al término)</span><span class="card-value ${VAC>=0?'good':'bad'}">${VAC==null?'—':fmtMoney(VAC)}</span></div>`,
+    `<div class="card"><span class="card-label">TCPI (eficiencia requerida)</span><span class="card-value">${TCPI==null?'—':fmtNum(TCPI)}</span></div>`,
+  ].join("");
+
+  renderSCurve(rows);
+}
+
+function renderSCurve(rows){
+  const ctx = document.getElementById('sCurveChart');
+  const labels = rows.map((r,i)=>`P${i+1} (d${r.day})`);
+  const dataset = (label, key, color) => ({
+    label, data: rows.map(r=>r[key]), borderColor: color, backgroundColor: color,
+    tension:.25, borderWidth:2.5, pointRadius:3, fill:false
+  });
+  if (sCurveChart) sCurveChart.destroy();
+  sCurveChart = new Chart(ctx, {
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        dataset('PV — Valor Planificado','pv','#3E6B96'),
+        dataset('EV — Valor Ganado','ev','#1F8A56'),
+        dataset('AC — Costo Real','ac','#FF6B35'),
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ position:'bottom', labels:{ font:{family:'Segoe UI', size:11} } } },
+      scales:{
+        y:{ ticks:{ callback:v=>'S/ '+Number(v).toLocaleString('es-PE') } }
+      }
+    }
+  });
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ============================================================
+   EVENTOS
+   ============================================================ */
+document.addEventListener('input', (e)=>{
+  const t = e.target;
+  if (!t.matches('[data-field]')) return;
+  const id = Number(t.dataset.id);
+  const field = t.dataset.field;
+  const cursorPos = t.selectionStart; // se restaura tras el re-render para no perder el foco al escribir
+
+  function restoreFocus(scopeId){
+    const again = document.querySelector(`#${scopeId} [data-field="${field}"][data-id="${id}"]`);
+    if (!again) return;
+    again.focus();
+    if (typeof cursorPos === 'number'){
+      try{ again.setSelectionRange(cursorPos, cursorPos); }catch(err){ /* los input[type=number] no soportan setSelectionRange en algunos navegadores */ }
+    }
+  }
+
+  if (t.closest('#scheduleBody')){
+    const a = activities.find(x=>x.id===id);
+    if (!a) return;
+    if (field==='name') a.name = t.value;
+    else if (field==='pred') a.pred = t.value.split(',').map(s=>s.trim()).filter(Boolean).map(Number).filter(n=>!isNaN(n));
+    else if (field==='dur') a.dur = Math.max(1, Number(t.value)||1);
+    else if (field==='cost') a.cost = Math.max(0, Number(t.value)||0);
+    renderSchedule();
+    restoreFocus('scheduleBody');
+  } else if (t.closest('#evmBody')){
+    const p = periods.find(x=>x.id===id);
+    if (!p) return;
+    if (field==='day') p.day = Math.max(0, Number(t.value)||0);
+    else if (field==='ac') p.ac = Math.max(0, Number(t.value)||0);
+    else if (field==='ev') p.ev = Math.max(0, Number(t.value)||0);
+    renderEvm();
+    restoreFocus('evmBody');
+  }
+});
+
+document.addEventListener('click', (e)=>{
+  const t = e.target;
+  if (t.dataset.action==='del-act'){
+    const id = Number(t.dataset.id);
+    if (confirm('¿Eliminar esta partida? Si otras partidas la tenían como predecesor, deberás corregir esa referencia.')){
+      activities = activities.filter(a=>a.id!==id);
+      renderSchedule();
+    }
+  }
+  if (t.dataset.action==='del-period'){
+    const id = Number(t.dataset.id);
+    if (confirm('¿Eliminar este periodo de control?')){
+      periods = periods.filter(p=>p.id!==id);
+      renderEvm();
+    }
+  }
+});
+
+document.querySelectorAll('.tab').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.tabpanel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    const target = document.getElementById('tab-'+btn.dataset.tab);
+    target.classList.add('active');
+    document.getElementById('laminaLabel').textContent = btn.dataset.tab==='cronograma' ? '01 / 02' : '02 / 02';
+  });
+});
+
+document.getElementById('addActivityBtn').addEventListener('click', ()=>{
+  activities.push({id:nextActId++, name:'Nueva partida', pred:[], dur:1, cost:0});
+  renderSchedule();
+});
+document.getElementById('addPeriodBtn').addEventListener('click', ()=>{
+  const lastDay = periods.length ? periods[periods.length-1].day : 0;
+  periods.push({id:nextPeriodId++, day:lastDay+10, ac:0, ev:0});
+  renderEvm();
+});
+document.getElementById('recalcScheduleBtn').addEventListener('click', renderSchedule);
+document.getElementById('recalcEvmBtn').addEventListener('click', renderEvm);
+document.getElementById('startDate').addEventListener('change', renderSchedule);
+
+document.getElementById('printScheduleBtn').addEventListener('click', ()=>window.print());
+document.getElementById('printEvmBtn').addEventListener('click', ()=>window.print());
+
+function downloadCsv(filename, rows){
+  const csv = rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(["\uFEFF"+csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById('exportCsvSchedule').addEventListener('click', ()=>{
+  const startVal = document.getElementById('startDate').value || "2026-07-01";
+  const rows = [['Nº','Partida','Predecesor(es)','Duración (días)','Costo presupuestado (S/.)','Inicio','Fin','Holgura (días)','Ruta crítica']];
+  activities.forEach((a,idx)=>{
+    const r = cpmResult ? cpmResult.byActivity[a.id] : null;
+    rows.push([idx+1, a.name, (a.pred||[]).join(','), a.dur, a.cost,
+      r? fmtDate(addDays(startVal, r.ES)):'', r? fmtDate(addDays(startVal, r.EF)):'',
+      r? r.slack:'', r&&r.critical?'Sí':'No']);
+  });
+  downloadCsv('cronograma_obra.csv', rows);
+});
+
+document.getElementById('exportCsvEvm').addEventListener('click', ()=>{
+  const startVal = document.getElementById('startDate').value || "2026-07-01";
+  const BAC = activities.reduce((s,a)=>s+Number(a.cost||0),0);
+  const rows = [['Periodo','Día de corte','Fecha','PV (S/.)','AC (S/.)','EV (S/.)','CPI','SPI','CV (S/.)','SV (S/.)']];
+  periods.forEach((p,idx)=>{
+    const pv = plannedValueAt(activities, cpmResult, Number(p.day||0));
+    const cpi = p.ac>0 ? p.ev/p.ac : '';
+    const spi = pv>0 ? p.ev/pv : '';
+    rows.push([idx+1, p.day, fmtDate(addDays(startVal,Number(p.day||0))), Math.round(pv), p.ac, p.ev,
+      cpi? cpi.toFixed(2):'', spi? spi.toFixed(2):'', p.ev-p.ac, p.ev-pv]);
+  });
+  rows.push([]); rows.push(['BAC', BAC]);
+  downloadCsv('valor_ganado_evm.csv', rows);
+});
+
+/* ============================================================
+   INICIO
+   ============================================================ */
+document.getElementById('todayLabel').textContent = fmtDate(new Date());
+loadExampleData();
+renderSchedule(); // internamente también llama a renderEvm()
+</script>
+</body>
+</html>
